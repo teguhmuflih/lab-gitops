@@ -23,6 +23,25 @@ controller:
   installLatestPlugins: true
   installLatestSpecifiedPlugins: false
   overwritePlugins: true                 # tiap start: plugin di PVC disamakan dengan daftar ini (as code)
+  # apply_config.sh menyalin plugin dengan `yes n | cp -i`; cp di image ini keluar kode 1 bila ada file
+  # yang dilewati, jadi init gagal terus saat pod yang sama dimulai ulang (mis. node reboot) karena
+  # emptyDir plugin-dir masih berisi. Kosongkan dulu supaya setiap start sama dengan start pertama.
+  customInitContainers:
+    - name: bersihkan-plugin-dir
+      image: "docker.io/jenkins/jenkins:2.568.3-jdk21@sha256:c1e4c349365f6d16d88595b2c5f7e8ff39b8ae1d061f62420bac193b4b9616d0"
+      imagePullPolicy: IfNotPresent
+      command: ["sh", "-c", "find /var/jenkins_plugins -mindepth 1 -delete"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsUser: 1000
+        runAsGroup: 1000
+      resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { memory: 64Mi }
+      volumeMounts:
+        - name: plugin-dir
+          mountPath: /var/jenkins_plugins
   testEnabled: false                     # pod uji Helm tidak berguna di GitOps
   javaOpts: "-XX:MaxRAMPercentage=60 -XX:+UseG1GC"
   resources:
